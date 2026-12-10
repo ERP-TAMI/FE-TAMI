@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from "react";
 import { createPortal } from "react-dom";
+import { Trash2, UserX } from "lucide-react";
 import { EnvelopeIcon, LockIcon, MoreDotIcon, UnlockIcon } from "@/icons";
 import type { UserListItem } from "@/types/user-management";
 import type { UserAccountAction } from "./UserAccountActionDialog";
@@ -19,7 +20,16 @@ function accountMenuItems(
   user: UserListItem,
   onAccountAction: (action: UserAccountAction) => void,
 ): MenuItem[] {
-  if (user.accountStatus === "inactive") return [];
+  if (user.accountStatus === "inactive") {
+    return [
+      {
+        key: "delete",
+        label: "Xóa người dùng",
+        icon: Trash2,
+        onSelect: () => onAccountAction("delete"),
+      },
+    ];
+  }
 
   const items: MenuItem[] = [];
 
@@ -57,6 +67,14 @@ function accountMenuItems(
       onSelect: () => onAccountAction("lock"),
     });
   }
+
+  items.push({
+    key: "deactivate",
+    label: "Vô hiệu hóa",
+    icon: UserX,
+    separatorBefore: true,
+    onSelect: () => onAccountAction("deactivate"),
+  });
 
   return items;
 }

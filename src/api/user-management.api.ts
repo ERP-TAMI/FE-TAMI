@@ -57,4 +57,8 @@ export const userManagementApi = {
     const response = await apiClient.post(`${resource}/${id}/password-reset`);
     return passwordResetResponseSchema.parse(response.data);
   },
+
+  async delete(id: string): Promise<void> {
+    await apiClient.delete(`${resource}/${id}`);
+  },
 };

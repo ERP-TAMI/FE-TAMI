@@ -11,6 +11,7 @@ const hooks = vi.hoisted(() => ({
   useResendPasswordSetup: vi.fn(),
   useUpdateUserStatus: vi.fn(),
   useResetUserPassword: vi.fn(),
+  useDeleteUser: vi.fn(),
 }));
 
 vi.mock("@/hooks/useUsers", () => hooks);
@@ -54,6 +55,7 @@ describe("UsersPage", () => {
     hooks.useResendPasswordSetup.mockReturnValue({ mutateAsync: vi.fn(), isPending: false });
     hooks.useUpdateUserStatus.mockReturnValue({ mutateAsync: vi.fn(), isPending: false });
     hooks.useResetUserPassword.mockReturnValue({ mutateAsync: vi.fn(), isPending: false });
+    hooks.useDeleteUser.mockReturnValue({ mutateAsync: vi.fn(), isPending: false });
     useAuthStore.setState({
       status: "authenticated",
       accessToken: "test-token",
@@ -83,6 +85,42 @@ describe("UsersPage", () => {
     expect(screen.getByText("it@tami.test")).toBeTruthy();
     expect(screen.getByText("Công nghệ thông tin")).toBeTruthy();
     expect(within(screen.getByRole("table")).getByText("Đang hoạt động")).toBeTruthy();
+  });
+
+  it("resets the password by emailing a setup link and never asks for a password", async () => {
+    const reset = vi.fn().mockResolvedValue({
+      user: { ...user, accountStatus: "pending_setup", passwordSetupRequired: true },
+      invitationStatus: "pending",
+    });
+    hooks.useResetUserPassword.mockReturnValue({ mutateAsync: reset, isPending: false });
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: `Mở thao tác cho ${user.fullName}` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Đặt lại mật khẩu" }));
+    expect(screen.queryByLabelText("Mật khẩu tạm")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Gửi link đặt lại" }));
+
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(user.id));
+    expect(
+      await screen.findByText("Đã thu hồi mật khẩu cũ. Email đặt mật khẩu đang được gửi."),
+    ).toBeTruthy();
+  });
+
+  it("deletes a user after they have been deactivated", async () => {
+    const inactive = { ...user, accountStatus: "inactive" as const };
+    hooks.useUsers.mockReturnValue(
+      result({ data: { data: [inactive], meta: { total: 1, page: 1, limit: 10, totalPages: 1 } } }),
+    );
+    const remove = vi.fn().mockResolvedValue(undefined);
+    hooks.useDeleteUser.mockReturnValue({ mutateAsync: remove, isPending: false });
+    renderPage();
+
+    fireEvent.click(screen.getByRole("button", { name: `Mở thao tác cho ${inactive.fullName}` }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Xóa người dùng" }));
+    fireEvent.click(screen.getByRole("button", { name: "Xóa người dùng" }));
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith(inactive.id));
+    expect(await screen.findByText("Đã xóa người dùng.")).toBeTruthy();
   });
 
   it("lets the backend deliver a pending invitation without a duplicate resend", async () => {

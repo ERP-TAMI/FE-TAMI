@@ -13,6 +13,7 @@ import {
 import {
   useCreateUser,
   useResendPasswordSetup,
+  useDeleteUser,
   useResetUserPassword,
   useUpdateUser,
   useUpdateUserStatus,
@@ -47,6 +48,7 @@ export default function UsersPage() {
   const resend = useResendPasswordSetup();
   const updateStatus = useUpdateUserStatus();
   const resetPassword = useResetUserPassword();
+  const deleteUser = useDeleteUser();
   const { toast, showToast, hideToast } = useToast();
   const users = useUsers({
     search: debouncedSearch,
@@ -151,10 +153,14 @@ export default function UsersPage() {
       if (accountAction.action === "reset") {
         await resetPassword.mutateAsync(accountAction.user.id);
         showToast("Đã thu hồi mật khẩu cũ. Email đặt mật khẩu đang được gửi.", "success");
+      } else if (accountAction.action === "delete") {
+        await deleteUser.mutateAsync(accountAction.user.id);
+        showToast("Đã xóa người dùng.", "success");
       } else {
         const statusByAction = {
           lock: "locked",
           unlock: "active",
+          deactivate: "inactive",
           "resend-lock-email": "locked",
         } as const;
         await updateStatus.mutateAsync({
@@ -164,6 +170,7 @@ export default function UsersPage() {
         const successMessage = {
           lock: "Đã khóa tài khoản. Email thông báo đang được gửi.",
           unlock: "Đã mở khóa tài khoản.",
+          deactivate: "Đã vô hiệu hóa tài khoản và thu hồi các phiên đăng nhập.",
           "resend-lock-email": "Đã ghi nhận gửi lại email khóa tài khoản.",
         }[accountAction.action];
         showToast(successMessage, "success");
@@ -281,7 +288,7 @@ export default function UsersPage() {
         <UserAccountActionDialog
           action={accountAction.action}
           user={accountAction.user}
-          isSubmitting={updateStatus.isPending || resetPassword.isPending}
+          isSubmitting={updateStatus.isPending || resetPassword.isPending || deleteUser.isPending}
           serverError={accountActionError}
           onClose={() => setAccountAction(null)}
           onConfirm={(reason) => void submitAccountAction(reason)}

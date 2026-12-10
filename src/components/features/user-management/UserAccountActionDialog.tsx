@@ -2,7 +2,13 @@ import { useState, type FormEvent } from "react";
 import { Alert, Button, Modal } from "@/components/shared";
 import type { UserListItem } from "@/types/user-management";
 
-export type UserAccountAction = "lock" | "unlock" | "reset" | "resend-lock-email";
+export type UserAccountAction =
+  | "lock"
+  | "unlock"
+  | "reset"
+  | "resend-lock-email"
+  | "deactivate"
+  | "delete";
 
 const content: Record<
   UserAccountAction,
@@ -31,6 +37,21 @@ const content: Record<
     confirm: "Gửi link đặt lại",
     description:
       "Mật khẩu hiện tại và tất cả phiên đăng nhập sẽ bị thu hồi ngay. Hệ thống sẽ gửi link đặt mật khẩu dùng một lần, có hiệu lực 24 giờ.",
+    danger: true,
+  },
+  deactivate: {
+    title: "Vô hiệu hóa tài khoản",
+    confirm: "Vô hiệu hóa",
+    description:
+      "Người dùng sẽ bị đăng xuất và không thể đăng nhập. Sau khi vô hiệu hóa, tài khoản có thể được xóa.",
+    danger: true,
+    requiresReason: true,
+  },
+  delete: {
+    title: "Xóa người dùng",
+    confirm: "Xóa người dùng",
+    description:
+      "Tài khoản đã vô hiệu hóa sẽ bị ẩn khỏi danh sách và không thể đăng nhập. Lịch sử thao tác vẫn được giữ và email có thể dùng lại để tạo tài khoản mới.",
     danger: true,
   },
   "resend-lock-email": {
