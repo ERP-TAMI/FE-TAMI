@@ -43,31 +43,19 @@ describe("UserAccountActionDialog", () => {
     await waitFor(() => expect(onConfirm).toHaveBeenCalledWith("Nghi ngờ lộ tài khoản"));
   });
 
-  it("requires an administrator-chosen temporary password and confirmation", async () => {
-    const onConfirm = vi.fn();
+  it("clearly warns that password reset revokes current access", () => {
     render(
       <UserAccountActionDialog
         action="reset"
         user={target}
         isSubmitting={false}
         onClose={vi.fn()}
-        onConfirm={onConfirm}
+        onConfirm={vi.fn()}
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Mật khẩu tạm"), {
-      target: { value: "Temp-Pass-482!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Đặt mật khẩu và gửi email" }));
-    expect(await screen.findByText("Mật khẩu xác nhận không khớp.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu tạm"), {
-      target: { value: "Temp-Pass-482!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Đặt mật khẩu và gửi email" }));
-    await waitFor(() =>
-      expect(onConfirm).toHaveBeenCalledWith({ temporaryPassword: "Temp-Pass-482!" }),
-    );
-    expect(screen.getByText(/mật khẩu hiện tại và các phiên đăng nhập/i)).toBeTruthy();
+    expect(screen.getByText(/mật khẩu hiện tại và tất cả phiên đăng nhập/i)).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("requires a fresh reason when resending a lock email", async () => {

@@ -43,7 +43,7 @@ export const accountStatusResponseSchema = z.object({
 
 export const passwordResetResponseSchema = z.object({
   user: userListItemSchema,
-  temporaryPasswordEmailStatus: z.enum(["sent", "failed"]),
+  invitationStatus: z.literal("pending"),
 });
 
 export const userListResponseSchema = z.object({

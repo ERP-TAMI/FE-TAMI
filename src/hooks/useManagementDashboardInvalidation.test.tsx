@@ -147,7 +147,7 @@ const cases: Array<
   ],
   [
     "reset password",
-    (m) => m.resetPassword.mutateAsync({ id: "user", temporaryPassword: "Temp-Pass-482!" }),
+    (m) => m.resetPassword.mutateAsync("user"),
     () => {
       vi.spyOn(userManagementApi, "resetPassword").mockResolvedValue(
         {} as Awaited<ReturnType<typeof userManagementApi.resetPassword>>,
