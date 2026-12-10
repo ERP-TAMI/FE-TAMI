@@ -66,6 +66,12 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      - run: npm run test:scripts
+      - name: Check the build is environment-neutral
+        run: npm run check:env
+        env:
+          VITE_API_BASE_URL: /api
+          VITE_APP_NAME: TAMI ERP
       - run: npm run build
         env:
           VITE_API_BASE_URL: /api

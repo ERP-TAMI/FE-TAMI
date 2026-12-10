@@ -11,6 +11,8 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:scripts": "node --test scripts/",
+    "check:env": "node scripts/check-build-env.mjs",
     "test:e2e": "playwright test",
     "audit": "npm audit --audit-level=moderate",
     "format": "prettier --write \"src/**/*.{ts,tsx}\" *.json *.js *.ts",
