@@ -3,7 +3,7 @@ import apiClient from "@/lib/apiClient";
 import { userManagementApi } from "./user-management.api";
 
 vi.mock("@/lib/apiClient", () => ({
-  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 
 const response = {
@@ -170,5 +170,7 @@ describe("userManagementApi", () => {
       reason: "Nghi ngờ lộ tài khoản",
     });
     expect(apiClient.post).toHaveBeenCalledWith(`/system/users/${target.id}/password-reset`);
+    await userManagementApi.delete(target.id);
+    expect(apiClient.delete).toHaveBeenCalledWith(`/system/users/${target.id}`);
   });
 });

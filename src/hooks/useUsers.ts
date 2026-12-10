@@ -72,6 +72,18 @@ export function useResetUserPassword() {
   });
 }
 
+export function useDeleteUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => userManagementApi.delete(id),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: userManagementKeys.all }),
+        queryClient.invalidateQueries({ queryKey: managementDashboardKeys.summaries() }),
+      ]),
+  });
+}
+
 export function useResendPasswordSetup() {
   const queryClient = useQueryClient();
   return useMutation({
