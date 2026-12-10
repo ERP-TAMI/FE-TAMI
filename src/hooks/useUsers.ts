@@ -63,8 +63,7 @@ export function useUpdateUserStatus() {
 export function useResetUserPassword() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, temporaryPassword }: { id: string; temporaryPassword: string }) =>
-      userManagementApi.resetPassword(id, temporaryPassword),
+    mutationFn: (id: string) => userManagementApi.resetPassword(id),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: userManagementKeys.all }),

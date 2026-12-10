@@ -12,8 +12,8 @@ import {
 } from "@/components/features/user-management/UserAccountActionDialog";
 import {
   useCreateUser,
-  useDeleteUser,
   useResendPasswordSetup,
+  useDeleteUser,
   useResetUserPassword,
   useUpdateUser,
   useUpdateUserStatus,
@@ -146,35 +146,22 @@ export default function UsersPage() {
     }
   };
 
-  const submitAccountAction = async (submission?: string | { temporaryPassword: string }) => {
+  const submitAccountAction = async (reason?: string) => {
     if (!accountAction) return;
     setAccountActionError(undefined);
     try {
       if (accountAction.action === "reset") {
-        const temporaryPassword =
-          typeof submission === "object" ? submission.temporaryPassword : undefined;
-        if (!temporaryPassword) return;
-        const result = await resetPassword.mutateAsync({
-          id: accountAction.user.id,
-          temporaryPassword,
-        });
-        const emailWasSent = result.temporaryPasswordEmailStatus === "sent";
-        showToast(
-          emailWasSent
-            ? "Đã đặt mật khẩu tạm và gửi tài khoản, mật khẩu đến email người dùng."
-            : "Đã đặt mật khẩu tạm nhưng gửi email thất bại. Hãy đặt mật khẩu mới để gửi lại.",
-          emailWasSent ? "success" : "error",
-        );
+        await resetPassword.mutateAsync(accountAction.user.id);
+        showToast("Đã thu hồi mật khẩu cũ. Email đặt mật khẩu đang được gửi.", "success");
       } else if (accountAction.action === "delete") {
         await deleteUser.mutateAsync(accountAction.user.id);
         showToast("Đã xóa người dùng.", "success");
       } else {
-        const reason = typeof submission === "string" ? submission : undefined;
         const statusByAction = {
           lock: "locked",
           unlock: "active",
-          "resend-lock-email": "locked",
           deactivate: "inactive",
+          "resend-lock-email": "locked",
         } as const;
         await updateStatus.mutateAsync({
           id: accountAction.user.id,
@@ -183,8 +170,8 @@ export default function UsersPage() {
         const successMessage = {
           lock: "Đã khóa tài khoản. Email thông báo đang được gửi.",
           unlock: "Đã mở khóa tài khoản.",
-          "resend-lock-email": "Đã ghi nhận gửi lại email khóa tài khoản.",
           deactivate: "Đã vô hiệu hóa tài khoản và thu hồi các phiên đăng nhập.",
+          "resend-lock-email": "Đã ghi nhận gửi lại email khóa tài khoản.",
         }[accountAction.action];
         showToast(successMessage, "success");
       }
@@ -301,9 +288,7 @@ export default function UsersPage() {
         <UserAccountActionDialog
           action={accountAction.action}
           user={accountAction.user}
-          isSubmitting={
-            updateStatus.isPending || resetPassword.isPending || deleteUser.isPending
-          }
+          isSubmitting={updateStatus.isPending || resetPassword.isPending || deleteUser.isPending}
           serverError={accountActionError}
           onClose={() => setAccountAction(null)}
           onConfirm={(reason) => void submitAccountAction(reason)}

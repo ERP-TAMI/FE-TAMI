@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Alert, Button, Input, Modal } from "@/components/shared";
+import { Alert, Button, Modal } from "@/components/shared";
 import type { UserListItem } from "@/types/user-management";
 
 export type UserAccountAction =
@@ -9,8 +9,6 @@ export type UserAccountAction =
   | "resend-lock-email"
   | "deactivate"
   | "delete";
-
-type ActionSubmission = string | { temporaryPassword: string } | undefined;
 
 const content: Record<
   UserAccountAction,
@@ -35,10 +33,25 @@ const content: Record<
     description: "Người dùng có thể đăng nhập lại ngay sau khi tài khoản được mở khóa.",
   },
   reset: {
-    title: "Đặt mật khẩu tạm",
-    confirm: "Đặt mật khẩu và gửi email",
+    title: "Đặt lại mật khẩu",
+    confirm: "Gửi link đặt lại",
     description:
-      "Mật khẩu hiện tại và các phiên đăng nhập sẽ bị thu hồi. Mật khẩu tạm được gửi đến email đăng ký; người dùng phải đổi mật khẩu sau khi đăng nhập.",
+      "Mật khẩu hiện tại và tất cả phiên đăng nhập sẽ bị thu hồi ngay. Hệ thống sẽ gửi link đặt mật khẩu dùng một lần, có hiệu lực 24 giờ.",
+    danger: true,
+  },
+  deactivate: {
+    title: "Vô hiệu hóa tài khoản",
+    confirm: "Vô hiệu hóa",
+    description:
+      "Người dùng sẽ bị đăng xuất và không thể đăng nhập. Sau khi vô hiệu hóa, tài khoản có thể được xóa.",
+    danger: true,
+    requiresReason: true,
+  },
+  delete: {
+    title: "Xóa người dùng",
+    confirm: "Xóa người dùng",
+    description:
+      "Tài khoản đã vô hiệu hóa sẽ bị ẩn khỏi danh sách và không thể đăng nhập. Lịch sử thao tác vẫn được giữ và email có thể dùng lại để tạo tài khoản mới.",
     danger: true,
   },
   "resend-lock-email": {
@@ -47,20 +60,6 @@ const content: Record<
     description:
       "Hệ thống sẽ gửi lại thông báo khóa tài khoản. Vui lòng nhập lại lý do để nội dung email và lịch sử thao tác được rõ ràng.",
     requiresReason: true,
-  },
-  deactivate: {
-    title: "Vô hiệu hóa tài khoản",
-    confirm: "Vô hiệu hóa",
-    description:
-      "Người dùng sẽ bị đăng xuất, không thể đăng nhập và sẽ không còn xuất hiện trong danh sách đang hoạt động. Bạn vẫn có thể xóa tài khoản đã vô hiệu hóa sau đó.",
-    danger: true,
-  },
-  delete: {
-    title: "Xóa người dùng",
-    confirm: "Xóa người dùng",
-    description:
-      "Thao tác này xóa vĩnh viễn tài khoản đã vô hiệu hóa. Hệ thống sẽ từ chối nếu còn dữ liệu nghiệp vụ tham chiếu tài khoản.",
-    danger: true,
   },
 };
 
@@ -77,34 +76,24 @@ export function UserAccountActionDialog({
   isSubmitting: boolean;
   serverError?: string;
   onClose: () => void;
-  onConfirm: (submission?: ActionSubmission) => void;
+  onConfirm: (reason?: string) => void;
 }) {
   const [reason, setReason] = useState("");
-  const [temporaryPassword, setTemporaryPassword] = useState("");
-  const [passwordConfirmation, setPasswordConfirmation] = useState("");
-  const [validationError, setValidationError] = useState<string>();
+  const [reasonError, setReasonError] = useState<string>();
   const copy = content[action];
   const sendsReasonByEmail = action === "lock" || action === "resend-lock-email";
+  const reasonHelpId = sendsReasonByEmail ? "account-action-reason-help" : undefined;
+  const reasonErrorId = reasonError ? "account-action-reason-error" : undefined;
+  const reasonDescriptionIds = [reasonHelpId, reasonErrorId].filter(Boolean).join(" ");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (copy.requiresReason && !reason.trim()) {
-      setValidationError("Lý do là bắt buộc.");
+    const normalizedReason = reason.trim();
+    if (copy.requiresReason && !normalizedReason) {
+      setReasonError("Lý do là bắt buộc.");
       return;
     }
-    if (action === "reset") {
-      if (temporaryPassword.length < 8 || temporaryPassword.length > 72) {
-        setValidationError("Mật khẩu tạm phải có từ 8 đến 72 ký tự.");
-        return;
-      }
-      if (temporaryPassword !== passwordConfirmation) {
-        setValidationError("Mật khẩu xác nhận không khớp.");
-        return;
-      }
-      onConfirm({ temporaryPassword });
-      return;
-    }
-    onConfirm(copy.requiresReason ? reason.trim() : undefined);
+    onConfirm(copy.requiresReason ? normalizedReason : undefined);
   };
 
   return (
@@ -114,15 +103,9 @@ export function UserAccountActionDialog({
       title={copy.title}
       closeLabel={`Đóng hộp thoại ${copy.title.toLowerCase()}`}
       onClose={onClose}
-      closeDisabled={isSubmitting}
       footer={
         <>
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="cursor-pointer"
-          >
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Hủy
           </Button>
           <Button
@@ -130,14 +113,13 @@ export function UserAccountActionDialog({
             type="submit"
             variant={copy.danger ? "danger" : "primary"}
             loading={isSubmitting}
-            className="cursor-pointer"
           >
             {copy.confirm}
           </Button>
         </>
       }
     >
-      <form id="user-account-action-form" className="space-y-4" onSubmit={submit} noValidate>
+      <form id="user-account-action-form" className="space-y-4" onSubmit={submit}>
         <p className="text-theme-sm text-gray-600 dark:text-gray-300">
           <span className="font-semibold text-gray-900 dark:text-white">{user.fullName}</span>
           {" — "}
@@ -148,38 +130,6 @@ export function UserAccountActionDialog({
           <Alert variant="error" title="Không thể thực hiện thao tác">
             {serverError}
           </Alert>
-        )}
-        {action === "reset" && (
-          <div className="space-y-4">
-            <Input
-              label="Mật khẩu tạm"
-              type="password"
-              autoComplete="new-password"
-              value={temporaryPassword}
-              minLength={8}
-              maxLength={72}
-              required
-              disabled={isSubmitting}
-              hint="Từ 8 đến 72 ký tự. Mật khẩu này sẽ được gửi qua email và không hiển thị lại sau khi gửi."
-              onChange={(event) => {
-                setTemporaryPassword(event.target.value);
-                if (validationError) setValidationError(undefined);
-              }}
-            />
-            <Input
-              label="Xác nhận mật khẩu tạm"
-              type="password"
-              autoComplete="new-password"
-              value={passwordConfirmation}
-              maxLength={72}
-              required
-              disabled={isSubmitting}
-              onChange={(event) => {
-                setPasswordConfirmation(event.target.value);
-                if (validationError) setValidationError(undefined);
-              }}
-            />
-          </div>
         )}
         {copy.requiresReason && (
           <div>
@@ -196,25 +146,26 @@ export function UserAccountActionDialog({
               rows={4}
               maxLength={500}
               value={reason}
-              aria-invalid={Boolean(validationError)}
+              aria-invalid={Boolean(reasonError)}
+              aria-describedby={reasonDescriptionIds || undefined}
               className="focus:border-brand-300 focus:ring-brand-500/10 w-full resize-y rounded-lg border border-gray-300 bg-transparent px-3.5 py-2.5 text-sm text-gray-800 outline-none focus:ring-3 dark:border-gray-700 dark:text-white"
               onChange={(event) => {
                 setReason(event.target.value);
-                if (validationError) setValidationError(undefined);
+                if (reasonError) setReasonError(undefined);
               }}
             />
             {sendsReasonByEmail && (
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+              <p id="account-action-reason-help" className="mt-1 text-xs text-gray-500">
                 Lý do này sẽ được gửi tới email của người dùng.
+              </p>
+            )}
+            {reasonError && (
+              <p id="account-action-reason-error" className="text-error-500 mt-1 text-xs">
+                {reasonError}
               </p>
             )}
             <p className="mt-1 text-right text-xs text-gray-400">{reason.length}/500</p>
           </div>
-        )}
-        {validationError && (
-          <p className="text-error-500 text-theme-xs" role="alert">
-            {validationError}
-          </p>
         )}
       </form>
     </Modal>

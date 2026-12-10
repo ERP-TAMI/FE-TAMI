@@ -155,25 +155,21 @@ describe("userManagementApi", () => {
   it("updates account status with its reason and requests an admin password reset", async () => {
     const target = response.data[0];
     vi.mocked(apiClient.patch).mockResolvedValue({ data: { user: target } });
-    const temporaryPasswordResult = {
-      user: { ...target, accountStatus: "pending_setup" },
-      temporaryPasswordEmailStatus: "sent",
-    };
-    vi.mocked(apiClient.post).mockResolvedValue({ data: temporaryPasswordResult });
+    vi.mocked(apiClient.post).mockResolvedValue({
+      data: { user: { ...target, accountStatus: "pending_setup" }, invitationStatus: "pending" },
+    });
 
     await userManagementApi.updateAccountStatus(target.id, {
       accountStatus: "locked",
       reason: "Nghi ngờ lộ tài khoản",
     });
-    await userManagementApi.resetPassword(target.id, "Temp-Pass-482!");
+    await userManagementApi.resetPassword(target.id);
 
     expect(apiClient.patch).toHaveBeenCalledWith(`/system/users/${target.id}/account-status`, {
       accountStatus: "locked",
       reason: "Nghi ngờ lộ tài khoản",
     });
-    expect(apiClient.post).toHaveBeenCalledWith(`/system/users/${target.id}/password-reset`, {
-      temporaryPassword: "Temp-Pass-482!",
-    });
+    expect(apiClient.post).toHaveBeenCalledWith(`/system/users/${target.id}/password-reset`);
     await userManagementApi.delete(target.id);
     expect(apiClient.delete).toHaveBeenCalledWith(`/system/users/${target.id}`);
   });

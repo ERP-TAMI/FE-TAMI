@@ -50,7 +50,7 @@ export type InvitationResponse = { invitationStatus: "sent" | "failed" };
 export type AccountStatusResponse = { user: UserListItem };
 export type PasswordResetResponse = {
   user: UserListItem;
-  temporaryPasswordEmailStatus: "sent" | "failed";
+  invitationStatus: "pending";
 };
 
 export type UserListParams = {

@@ -87,29 +87,22 @@ describe("UsersPage", () => {
     expect(within(screen.getByRole("table")).getByText("Đang hoạt động")).toBeTruthy();
   });
 
-  it("sets and emails the temporary password entered by the administrator", async () => {
+  it("resets the password by emailing a setup link and never asks for a password", async () => {
     const reset = vi.fn().mockResolvedValue({
       user: { ...user, accountStatus: "pending_setup", passwordSetupRequired: true },
-      temporaryPasswordEmailStatus: "sent",
+      invitationStatus: "pending",
     });
     hooks.useResetUserPassword.mockReturnValue({ mutateAsync: reset, isPending: false });
     renderPage();
 
     fireEvent.click(screen.getByRole("button", { name: `Mở thao tác cho ${user.fullName}` }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Đặt mật khẩu tạm" }));
-    fireEvent.change(screen.getByLabelText("Mật khẩu tạm"), {
-      target: { value: "Temp-Pass-482!" },
-    });
-    fireEvent.change(screen.getByLabelText("Xác nhận mật khẩu tạm"), {
-      target: { value: "Temp-Pass-482!" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Đặt mật khẩu và gửi email" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Đặt lại mật khẩu" }));
+    expect(screen.queryByLabelText("Mật khẩu tạm")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Gửi link đặt lại" }));
 
-    await waitFor(() =>
-      expect(reset).toHaveBeenCalledWith({ id: user.id, temporaryPassword: "Temp-Pass-482!" }),
-    );
+    await waitFor(() => expect(reset).toHaveBeenCalledWith(user.id));
     expect(
-      await screen.findByText("Đã đặt mật khẩu tạm và gửi tài khoản, mật khẩu đến email người dùng."),
+      await screen.findByText("Đã thu hồi mật khẩu cũ. Email đặt mật khẩu đang được gửi."),
     ).toBeTruthy();
   });
 

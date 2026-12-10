@@ -64,7 +64,7 @@ describe("UserTable", () => {
     );
     expect(actions.getByRole("menuitem", { name: "Mở khóa" })).toBeTruthy();
     expect(actions.queryByRole("menuitem", { name: /email/i })).toBeNull();
-    expect(actions.queryByRole("menuitem", { name: "Đặt mật khẩu tạm" })).toBeNull();
+    expect(actions.queryByRole("menuitem", { name: "Đặt lại mật khẩu" })).toBeNull();
     expect(actions.getByRole("menuitem", { name: "Vô hiệu hóa" })).toBeTruthy();
   });
 
@@ -88,9 +88,7 @@ describe("UserTable", () => {
     );
 
     expect(screen.getByLabelText("Lần gửi email khóa tài khoản gần nhất thất bại")).toBeTruthy();
-    fireEvent.click(
-      screen.getByRole("button", { name: `Mở thao tác cho ${lockedUser.fullName}` }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: `Mở thao tác cho ${lockedUser.fullName}` }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Gửi lại email khóa" }));
     expect(onAccountAction).toHaveBeenCalledWith(lockedUser, "resend-lock-email");
   });
@@ -127,7 +125,7 @@ describe("UserTable", () => {
       screen.getByRole("menu", { name: `Thao tác với ${user.fullName}` }),
     );
     expect(pendingActions.getByRole("menuitem", { name: "Khóa tài khoản" })).toBeTruthy();
-    expect(pendingActions.getByRole("menuitem", { name: "Đặt mật khẩu tạm" })).toBeTruthy();
+    expect(pendingActions.queryByRole("menuitem", { name: "Đặt lại mật khẩu" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: `Mở thao tác cho ${lockedUser.fullName}` }));
     const lockedActions = within(
@@ -138,7 +136,9 @@ describe("UserTable", () => {
     expect(lockedActions.queryByRole("menuitem", { name: "Khóa tài khoản" })).toBeNull();
     expect(lockedActions.getByRole("menuitem", { name: "Vô hiệu hóa" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: `Mở thao tác cho ${inactiveUser.fullName}` }));
+    fireEvent.click(
+      screen.getByRole("button", { name: `Mở thao tác cho ${inactiveUser.fullName}` }),
+    );
     expect(screen.getByRole("menuitem", { name: "Xóa người dùng" })).toBeTruthy();
   });
 
