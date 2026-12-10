@@ -450,10 +450,10 @@ describe("BomAggregatePage", () => {
       );
 
       fireEvent.change(screen.getByTestId("aggregate-month-input"), {
-        target: { value: "2026-12" },
+        target: { value: "2025-06" },
       });
 
-      expect(mockSearchParams.get("month")).toBe("2026-12");
+      expect(mockSearchParams.get("month")).toBe("2025-06");
       expect(mockSearchParams.get("page")).toBe("1");
 
       rerender(
@@ -462,7 +462,7 @@ describe("BomAggregatePage", () => {
         </BrowserRouter>,
       );
       expect(hooks.useBomAggregate).toHaveBeenLastCalledWith(
-        expect.objectContaining({ month: "2026-12", page: 1 }),
+        expect.objectContaining({ month: "2025-06", page: 1 }),
       );
     });
   });
