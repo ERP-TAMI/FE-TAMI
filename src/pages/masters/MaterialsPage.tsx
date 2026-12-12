@@ -1,11 +1,268 @@
-import { PlaceholderPage } from "@/components/shared/PlaceholderPage";
+import { useEffect, useState } from "react";
+import { Alert, Button, ConfirmDialog, Pagination, Toast } from "@/components/shared";
+import { MaterialDetail } from "@/components/features/materials/MaterialDetail";
+import { MaterialForm } from "@/components/features/materials/MaterialForm";
+import { MaterialTable } from "@/components/features/materials/MaterialTable";
+import { MaterialToolbar } from "@/components/features/materials/MaterialToolbar";
+import {
+  useActiveUnits,
+  useCreateMaterial,
+  useDeleteMaterial,
+  useMaterials,
+  useUpdateMaterial,
+  useUpdateMaterialStatus,
+} from "@/hooks/useMaterials";
+import { useMaterialGroups } from "@/hooks/useMaterialGroups";
+import { useToast } from "@/hooks/useToast";
+import { getApiError } from "@/lib/apiError";
+import { PlusIcon } from "@/icons";
+import type {
+  Material,
+  MaterialFilters,
+  MaterialInput,
+  MaterialStatus,
+  MaterialUpdateInput,
+} from "@/types/material";
+
+type Dialog =
+  | { type: "delete"; material: Material }
+  | { type: "status"; material: Material; status: MaterialStatus }
+  | undefined;
+
+const emptyMaterials: Material[] = [];
+const pageSize = 10;
 
 export default function MaterialsPage() {
+  const [filters, setFilters] = useState<MaterialFilters>({});
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<Material | "create" | undefined>();
+  const [viewing, setViewing] = useState<Material>();
+  const [dialog, setDialog] = useState<Dialog>();
+  const [isDirty, setIsDirty] = useState(false);
+  const { toast, showToast, hideToast } = useToast();
+  // activeGroups/units chỉ phục vụ dropdown của MaterialForm — không fetch
+  // song song với materials/groups (toolbar) khi trang vừa mở, chỉ bật khi
+  // modal tạo/sửa thật sự mở ra.
+  const isFormOpen = Boolean(editing);
+  const list = useMaterials({ ...filters, page, limit: pageSize });
+  const groups = useMaterialGroups({ limit: 100 });
+  const activeGroups = useMaterialGroups(
+    { status: "active", limit: 100 },
+    { enabled: isFormOpen },
+  );
+  const units = useActiveUnits({ enabled: isFormOpen });
+  const create = useCreateMaterial();
+  const update = useUpdateMaterial();
+  const updateStatus = useUpdateMaterialStatus();
+  const remove = useDeleteMaterial();
+  const materials = list.data?.data ?? emptyMaterials;
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!isDirty) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [isDirty]);
+
+  const changeFilters = (next: Partial<MaterialFilters>) => {
+    setFilters((current) => {
+      const merged = { ...current, ...next };
+      return Object.fromEntries(
+        Object.entries(merged).filter(([, value]) => value),
+      ) as MaterialFilters;
+    });
+    setPage(1);
+  };
+
+  const closeForm = () => {
+    setEditing(undefined);
+    setIsDirty(false);
+    create.reset();
+    update.reset();
+  };
+
+  const saveForm = async (input: MaterialInput | MaterialUpdateInput) => {
+    try {
+      if (editing === "create") await create.mutateAsync(input as MaterialInput);
+      else if (editing) {
+        await update.mutateAsync({ id: editing.id, input: input as MaterialUpdateInput });
+      }
+      showToast(editing === "create" ? "Đã tạo vật tư." : "Đã cập nhật vật tư.");
+      closeForm();
+    } catch {
+      // The form displays the normalized API error.
+    }
+  };
+
+  const confirmDialog = async () => {
+    if (!dialog) return;
+    try {
+      if (dialog.type === "delete") {
+        await remove.mutateAsync(dialog.material.id);
+        showToast("Đã xóa vật tư.");
+      } else {
+        await updateStatus.mutateAsync({ id: dialog.material.id, status: dialog.status });
+        showToast(dialog.status === "active" ? "Đã kích hoạt vật tư." : "Đã vô hiệu hóa vật tư.");
+      }
+      setDialog(undefined);
+    } catch (error) {
+      showToast(
+        getApiError(
+          error,
+          dialog.type === "delete" ? "Không thể xóa vật tư." : "Không thể đổi trạng thái vật tư.",
+        ).message,
+        "error",
+      );
+    }
+  };
+
+  const requestStatusChange = (material: Material) => {
+    const status: MaterialStatus = material.status === "active" ? "inactive" : "active";
+    setDialog({ type: "status", material, status });
+  };
+
   return (
-    <PlaceholderPage
-      module="Master data"
-      title="Materials"
-      description="Material master-data workflows will be defined and implemented in a dedicated feature task."
-    />
+    <>
+      <section aria-label="Vật tư" className="space-y-4">
+        <div className="shadow-theme-xs overflow-visible rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+          <MaterialToolbar
+            search={filters.search ?? ""}
+            materialGroupId={filters.materialGroupId ?? ""}
+            status={filters.status ?? ""}
+            materialGroups={groups.data?.data ?? []}
+            action={
+              <Button onClick={() => setEditing("create")}>
+                <PlusIcon className="h-4 w-4" aria-hidden="true" />
+                Tạo vật tư mới
+              </Button>
+            }
+            onSearchChange={(search) => changeFilters({ search })}
+            onMaterialGroupChange={(materialGroupId) => changeFilters({ materialGroupId })}
+            onStatusChange={(status) => changeFilters({ status: status || undefined })}
+          />
+          {list.isLoading && (
+            <div aria-busy="true" aria-label="Đang tải danh sách vật tư">
+              <MaterialTable
+                materials={emptyMaterials}
+                loading
+                onView={() => {}}
+                onEdit={() => {}}
+                onToggleStatus={() => {}}
+                onDelete={() => {}}
+              />
+            </div>
+          )}
+          {list.isError && (
+            <div className="p-6">
+              <Alert variant="error" title="Không thể tải danh sách vật tư">
+                {
+                  getApiError(
+                    list.error,
+                    "Không thể kết nối đến máy chủ. Vui lòng kiểm tra Backend và thử lại.",
+                  ).message
+                }{" "}
+                <Button variant="ghost" size="sm" onClick={() => void list.refetch()}>
+                  Thử lại
+                </Button>
+              </Alert>
+            </div>
+          )}
+          {list.data && (
+            <>
+              <MaterialTable
+                materials={materials}
+                togglingId={updateStatus.isPending ? updateStatus.variables?.id : undefined}
+                onView={setViewing}
+                onEdit={setEditing}
+                onToggleStatus={requestStatusChange}
+                onDelete={(material) => setDialog({ type: "delete", material })}
+              />
+              <Pagination
+                page={page}
+                pageSize={list.data.meta.limit}
+                totalItems={list.data.meta.total}
+                totalPages={list.data.meta.totalPages}
+                itemLabel="vật tư"
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </div>
+      </section>
+
+      {viewing && (
+        <MaterialDetail
+          material={viewing}
+          onClose={() => setViewing(undefined)}
+          onEdit={() => {
+            setEditing(viewing);
+            setViewing(undefined);
+          }}
+        />
+      )}
+      {editing && (
+        <MaterialForm
+          mode={editing === "create" ? "create" : "edit"}
+          material={editing === "create" ? undefined : editing}
+          materialGroups={activeGroups.data?.data ?? []}
+          units={units.data?.data ?? []}
+          isSubmitting={create.isPending || update.isPending}
+          serverError={
+            create.error || update.error
+              ? getApiError(create.error ?? update.error, "Không thể lưu vật tư. Vui lòng thử lại.")
+              : undefined
+          }
+          onClose={closeForm}
+          onSubmit={(input) => void saveForm(input)}
+          onDirtyChange={setIsDirty}
+        />
+      )}
+      {dialog && (
+        <ConfirmDialog
+          open
+          title={
+            dialog.type === "delete"
+              ? "Xóa vật tư"
+              : dialog.status === "active"
+                ? "Kích hoạt vật tư"
+                : "Vô hiệu hóa vật tư"
+          }
+          description={
+            dialog.type === "delete" ? (
+              <>
+                Bạn có chắc muốn xóa "{dialog.material.materialName}"? Chỉ có thể xóa khi vật tư
+                chưa được tham chiếu.
+              </>
+            ) : (
+              <>
+                Bạn có chắc muốn {dialog.status === "active" ? "kích hoạt" : "vô hiệu hóa"} "
+                {dialog.material.materialName}"?
+              </>
+            )
+          }
+          confirmLabel={
+            dialog.type === "delete"
+              ? "Xóa"
+              : dialog.status === "active"
+                ? "Kích hoạt"
+                : "Vô hiệu hóa"
+          }
+          variant={dialog.type === "delete" ? "danger" : "primary"}
+          isSubmitting={dialog.type === "delete" ? remove.isPending : updateStatus.isPending}
+          onClose={() => setDialog(undefined)}
+          onConfirm={() => void confirmDialog()}
+        />
+      )}
+      <Toast
+        open={Boolean(toast)}
+        message={toast?.message ?? ""}
+        variant={toast?.variant}
+        closeLabel="Đóng thông báo"
+        onClose={hideToast}
+      />
+    </>
   );
 }

@@ -1,0 +1,8 @@
+title = "FE-TAMI gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fake unsigned JWT used as a test fixture in e2e specs"
+regexes = ['''e30\.eyJleHAiOjQxMDI0NDQ4MDB9\.signature''']
