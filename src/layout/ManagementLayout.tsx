@@ -2,6 +2,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { ThemeToggleButton } from "@/components/shared/ThemeToggleButton";
 import AccountMenu from "@/layout/AccountMenu";
 import { canManageUsers, canViewAuditLog } from "@/lib/areaAccess";
+import { canViewProductionPlans } from "@/lib/productionPlanAccess";
 import { useAuthStore } from "@/store/authStore";
 
 export default function ManagementLayout() {
@@ -9,6 +10,7 @@ export default function ManagementLayout() {
   const navigation = [
     ["/management/dashboard", "Dashboard quản lý"],
     ["/management/purchase-orders", "Tổng quan PO"],
+    ...(canViewProductionPlans(user) ? [["/management/plans", "Kế hoạch sản xuất"]] : []),
     ...(canManageUsers(user) ? [["/management/users", "Quản trị người dùng"]] : []),
     ...(canViewAuditLog(user) ? [["/management/audit-log", "Nhật ký hệ thống"]] : []),
   ];

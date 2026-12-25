@@ -20,6 +20,7 @@ import { AuditLogRoute } from "@/routes/AuditLogRoute";
 import { UserManagementAlias } from "@/routes/UserManagementAlias";
 import { PurchaseOrderModuleRoute } from "@/routes/PurchaseOrderModuleRoute";
 import { BusinessDashboardRoute } from "@/routes/BusinessDashboardRoute";
+import { ProductionPlanManageRoute, ProductionPlanRoute } from "@/routes/ProductionPlanRoute";
 import { canManagePurchaseOrders, getLandingPath } from "@/lib/areaAccess";
 import { useAuthStore } from "@/store/authStore";
 import { ScrollToTop } from "@/components/shared/ScrollToTop";
@@ -36,6 +37,8 @@ import BomAggregatePage from "@/pages/bom/BomAggregatePage";
 import PoPage from "@/pages/po/PoPage";
 import PoDetailPage from "@/pages/po/PoDetailPage";
 import PoProductDetailPage from "@/pages/po/PoProductDetailPage";
+import ProductionPlansPage from "@/pages/production-plans/ProductionPlansPage";
+import ProductionPlanEditorPage from "@/pages/production-plans/ProductionPlanEditorPage";
 import MaterialsHubPage from "@/pages/masters/MaterialsHubPage";
 import StagesHubPage from "@/pages/masters/StagesHubPage";
 import WorkshopListPage from "@/pages/masters/WorkshopListPage";
@@ -118,6 +121,14 @@ export function AppRoutes() {
               <Route path="purchase-orders/:id/lines" element={<ManagementPoDetailRoute />} />
               <Route path="purchase-orders/:id/documents" element={<ManagementPoDetailRoute />} />
               <Route path="purchase-orders/:id/files" element={<ManagementPoDetailRoute />} />
+              <Route element={<ProductionPlanRoute />}>
+                <Route path="plans" element={<ProductionPlansPage />} />
+                <Route element={<ProductionPlanManageRoute />}>
+                  <Route path="plans/new" element={<ProductionPlanEditorPage />} />
+                  <Route path="plans/edit-bulk" element={<ProductionPlanEditorPage />} />
+                  <Route path="plans/:id/edit" element={<ProductionPlanEditorPage />} />
+                </Route>
+              </Route>
               <Route path="profile" element={<ProfilePage />} />
               <Route element={<UserManagementRoute />}>
                 <Route path="users" element={<UsersPage />} />
@@ -158,6 +169,14 @@ export function AppRoutes() {
             <Route path="bom" element={<BomPage />} />
             <Route path="bom/aggregate" element={<BomAggregatePage />} />
             <Route path="bom/:id" element={<BomDetailPage />} />
+            <Route element={<ProductionPlanRoute />}>
+              <Route path="plans" element={<ProductionPlansPage />} />
+              <Route element={<ProductionPlanManageRoute />}>
+                <Route path="plans/new" element={<ProductionPlanEditorPage />} />
+                <Route path="plans/edit-bulk" element={<ProductionPlanEditorPage />} />
+                <Route path="plans/:id/edit" element={<ProductionPlanEditorPage />} />
+              </Route>
+            </Route>
             <Route element={<PurchaseOrderModuleRoute />}>
               <Route path="po" element={<PoPage />} />
               <Route path="po/:id" element={<PoDetailPage />} />

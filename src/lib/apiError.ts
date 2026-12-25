@@ -28,6 +28,24 @@ const defaultApiErrorMessages: Record<string, string> = {
   CURRENT_PASSWORD_INCORRECT: "Mật khẩu hiện tại không đúng.",
   PASSWORD_REUSE_NOT_ALLOWED: "Mật khẩu mới phải khác mật khẩu hiện tại.",
   PASSWORD_SETUP_REQUIRED: "Bạn cần hoàn tất thiết lập mật khẩu trước.",
+  PO_DRAFT_NOT_ELIGIBLE: "Đơn hàng (PO) đang ở trạng thái Nháp, chưa được phép lên kế hoạch.",
+  PO_CANCELLED: "Đơn hàng (PO) đã bị hủy, không thể lên kế hoạch.",
+  PO_ARCHIVED: "Đơn hàng (PO) đã được lưu trữ.",
+  PRODUCT_CANCELLED: "Sản phẩm trong PO đã bị hủy.",
+  WORKSHOP_INACTIVE: "Xưởng sản xuất đang ngừng hoạt động.",
+  INVALID_DATE_RANGE: "Khoảng ngày không hợp lệ hoặc nằm ngoài tháng kế hoạch.",
+  FUTURE_ACTUAL_NOT_ALLOWED: "Không được nhập sản lượng thực tế cho ngày tương lai.",
+  INVALID_TRANSFER_QUANTITY: "Số lượng chuyển xưởng không hợp lệ.",
+  SAME_WORKSHOP_TRANSFER: "Xưởng đích phải khác xưởng nguồn.",
+  TARGET_USER_NOT_NVKH: "Chỉ áp dụng phân công xưởng cho tài khoản Nhân viên Kế hoạch (NVKH).",
+  IMPORT_VALIDATION_FAILED: "Tệp Excel nhập vào có dòng lỗi. Vui lòng kiểm tra và sửa lại.",
+  WORKSHOP_ACCESS_DENIED: "Bạn không được phân công phụ trách xưởng sản xuất này.",
+  PRODUCTION_PLAN_NOT_FOUND: "Không tìm thấy dòng kế hoạch sản xuất.",
+  DUPLICATE_PRODUCTION_PLAN: "Sản phẩm đã có kế hoạch tại xưởng trong tháng này.",
+  PLAN_HAS_ACTUAL_PRODUCTION:
+    "Kế hoạch đã có dữ liệu sản lượng thực tế của xưởng. Cần xác nhận trước khi xóa.",
+  STALE_PLAN_VERSION:
+    "Dòng kế hoạch này vừa được người khác cập nhật. Hệ thống sẽ tải lại bản mới nhất.",
 };
 
 // The backend's global exception filter assigns one of these two codes as a
