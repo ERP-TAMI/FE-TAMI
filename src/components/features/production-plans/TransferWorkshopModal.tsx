@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import { Button, Modal } from "@/components/shared";
 import { formatIsoDate, formatVnNumber, getDaysInMonth } from "@/lib/productionPlanCalc";
@@ -21,48 +21,53 @@ type TransferWorkshopModalProps = {
 const fieldClass =
   "text-theme-sm h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-gray-900 outline-none transition focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white";
 
-export function TransferWorkshopModal({
+export function TransferWorkshopModal(props: TransferWorkshopModalProps) {
+  if (!props.plan) return null;
+  return <TransferWorkshopForm key={props.plan.id} {...props} plan={props.plan} />;
+}
+
+type TransferWorkshopFormProps = Omit<TransferWorkshopModalProps, "plan"> & {
+  plan: ProductionPlanView;
+};
+
+function clampStartForMonth(year: number, month: number, todayVN: string): string {
+  const dim = getDaysInMonth(year, month);
+  const monthStart = formatIsoDate(year, month, 1);
+  const monthEnd = formatIsoDate(year, month, dim);
+  if (todayVN > monthStart && todayVN <= monthEnd) return todayVN;
+  return monthStart;
+}
+
+function TransferWorkshopForm({
   plan,
   workshops,
   todayVN,
   isSubmitting,
   onClose,
   onSubmit,
-}: TransferWorkshopModalProps) {
-  const [targetWorkshopId, setTargetWorkshopId] = useState("");
-  const [transferQuantity, setTransferQuantity] = useState(0);
-  const [targetYear, setTargetYear] = useState(2026);
-  const [targetMonth, setTargetMonth] = useState(1);
-  const [targetStartDate, setTargetStartDate] = useState("");
-  const [targetEndDate, setTargetEndDate] = useState("");
+}: TransferWorkshopFormProps) {
+  const [targetWorkshopId, setTargetWorkshopId] = useState(
+    () => workshops.find((w) => w.id !== plan.workshopId && w.status === "active")?.id ?? "",
+  );
+  const [transferQuantity, setTransferQuantity] = useState(() =>
+    Math.max(0, plan.plannedQuantity - plan.totalActualQuantity),
+  );
+  const [targetYear, setTargetYear] = useState(() => plan.planYear);
+  const [targetMonth, setTargetMonth] = useState(() => plan.planMonth);
+  const [targetStartDate, setTargetStartDate] = useState(() =>
+    clampStartForMonth(plan.planYear, plan.planMonth, todayVN),
+  );
+  const [targetEndDate, setTargetEndDate] = useState(() =>
+    formatIsoDate(plan.planYear, plan.planMonth, getDaysInMonth(plan.planYear, plan.planMonth)),
+  );
   const [distributionMode, setDistributionMode] = useState<DistributionMode>("EVEN");
   const [note, setNote] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const eligibleTargets = workshops.filter(
-    (w) => w.id !== plan?.workshopId && w.status === "active",
+    (w) => w.id !== plan.workshopId && w.status === "active",
   );
-  const maxTransferable = plan ? Math.max(0, plan.plannedQuantity - plan.totalActualQuantity) : 0;
-
-  useEffect(() => {
-    if (!plan) return;
-    setErrorMsg(null);
-    const firstTarget = workshops.find((w) => w.id !== plan.workshopId && w.status === "active");
-    setTargetWorkshopId(firstTarget?.id ?? "");
-    const maxQty = Math.max(0, plan.plannedQuantity - plan.totalActualQuantity);
-    setTransferQuantity(maxQty);
-    setTargetYear(plan.planYear);
-    setTargetMonth(plan.planMonth);
-    const dim = getDaysInMonth(plan.planYear, plan.planMonth);
-    const monthStart = formatIsoDate(plan.planYear, plan.planMonth, 1);
-    const monthEnd = formatIsoDate(plan.planYear, plan.planMonth, dim);
-    setTargetStartDate(todayVN >= monthStart && todayVN <= monthEnd ? todayVN : monthStart);
-    setTargetEndDate(monthEnd);
-    setDistributionMode("EVEN");
-    setNote("");
-  }, [plan, workshops, todayVN]);
-
-  if (!plan) return null;
+  const maxTransferable = Math.max(0, plan.plannedQuantity - plan.totalActualQuantity);
 
   const handleConfirm = async () => {
     setErrorMsg(null);
@@ -186,7 +191,7 @@ export function TransferWorkshopModal({
                   const m = Number(e.target.value);
                   setTargetMonth(m);
                   const dim = getDaysInMonth(targetYear, m);
-                  setTargetStartDate(formatIsoDate(targetYear, m, 1));
+                  setTargetStartDate(clampStartForMonth(targetYear, m, todayVN));
                   setTargetEndDate(formatIsoDate(targetYear, m, dim));
                 }}
                 className={fieldClass}
@@ -204,7 +209,7 @@ export function TransferWorkshopModal({
                   const y = Number(e.target.value);
                   setTargetYear(y);
                   const dim = getDaysInMonth(y, targetMonth);
-                  setTargetStartDate(formatIsoDate(y, targetMonth, 1));
+                  setTargetStartDate(clampStartForMonth(y, targetMonth, todayVN));
                   setTargetEndDate(formatIsoDate(y, targetMonth, dim));
                 }}
                 className={fieldClass}

@@ -5,7 +5,9 @@ import { triggerRefresh } from "@/lib/apiClient";
 import { useAuthStore } from "@/store/authStore";
 import { productionPlanKeys } from "@/api/productionPlan.keys";
 
-type SseConnectionState = "connecting" | "connected" | "reconnecting";
+export type SseConnectionState = "connecting" | "connected" | "reconnecting" | "replaced";
+
+const STABLE_CONNECTION_MS = 30_000;
 
 export function useProductionPlanEvents(options: {
   enabled: boolean;
@@ -36,6 +38,7 @@ export function useProductionPlanEvents(options: {
       invalidateTimer = window.setTimeout(() => {
         invalidateTimer = null;
         void queryClient.invalidateQueries({ queryKey: productionPlanKeys.lists() });
+        void queryClient.invalidateQueries({ queryKey: productionPlanKeys.details() });
         void queryClient.invalidateQueries({
           queryKey: [...productionPlanKeys.all, "workshops"],
         });
@@ -98,8 +101,11 @@ export function useProductionPlanEvents(options: {
         }
 
         const wasReconnecting = attempt > 0;
-        attempt = 0;
         setStatus("connected");
+        const stableTimer = window.setTimeout(() => {
+          attempt = 0;
+        }, STABLE_CONNECTION_MS);
+
         if (wasReconnecting) {
           void queryClient.invalidateQueries({ queryKey: productionPlanKeys.all });
         }
@@ -108,27 +114,36 @@ export function useProductionPlanEvents(options: {
         const decoder = new TextDecoder();
         let buffer = "";
 
-        while (!stopped) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+        try {
+          while (!stopped) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
 
-          const blocks = buffer.split(/\r?\n\r?\n/);
-          buffer = blocks.pop() ?? "";
+            const blocks = buffer.split(/\r?\n\r?\n/);
+            buffer = blocks.pop() ?? "";
 
-          for (const block of blocks) {
-            const trimmed = block.trim();
-            if (!trimmed || trimmed.startsWith(":")) continue;
+            for (const block of blocks) {
+              const trimmed = block.trim();
+              if (!trimmed || trimmed.startsWith(":")) continue;
 
-            let eventName = "";
-            for (const line of trimmed.split(/\r?\n/)) {
-              if (line.startsWith("event:")) {
-                eventName = line.slice(6).trim();
+              let eventName = "";
+              for (const line of trimmed.split(/\r?\n/)) {
+                if (line.startsWith("event:")) {
+                  eventName = line.slice(6).trim();
+                }
               }
+              if (!eventName) continue;
+              if (eventName === "connection:replaced") {
+                stopped = true;
+                setStatus("replaced");
+                return;
+              }
+              scheduleInvalidate(eventName === "scope:updated");
             }
-            if (!eventName) continue;
-            scheduleInvalidate(eventName === "scope:updated");
           }
+        } finally {
+          window.clearTimeout(stableTimer);
         }
       } catch {
         // Sẽ tự reconnect bên dưới nếu chưa bị hủy

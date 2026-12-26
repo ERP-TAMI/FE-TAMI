@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { ArrowLeft, Factory } from "lucide-react";
@@ -21,6 +21,7 @@ import {
   isPastMonth,
   splitCrossMonthDays,
 } from "@/lib/productionPlanCalc";
+import { attachExistingTargets } from "@/lib/productionPlanTargets";
 import { useProductionPlanUiStore } from "@/store/productionPlanUiStore";
 import type { EligiblePoProductItem, ProductionPlanView, ScopedWorkshopItem } from "@/types/productionPlan";
 import type { PlanDraftItem } from "@/components/features/production-plans/wizard/planWizard.types";
@@ -38,18 +39,20 @@ function buildDraftFromProduct(
   workshop: ScopedWorkshopItem,
   defaultYear: number,
   defaultMonth: number,
+  todayVN: string,
   initialStartDate?: string | null,
   autoSpread = false,
 ): PlanDraftItem {
   const dim = getDaysInMonth(defaultYear, defaultMonth);
   const monthStart = formatIsoDate(defaultYear, defaultMonth, 1);
   const monthEnd = formatIsoDate(defaultYear, defaultMonth, dim);
-  const startDate =
+  const requestedStart =
     initialStartDate && /^\d{4}-\d{2}-\d{2}$/.test(initialStartDate)
       ? initialStartDate
       : monthStart;
+  const startDate = requestedStart < todayVN ? todayVN : requestedStart;
   const endDate = startDate > monthEnd ? startDate : monthEnd;
-  const plannedQuantity = Math.max(0, product.unallocatedOrderQuantity || product.orderQuantity);
+  const plannedQuantity = Math.max(0, product.unallocatedOrderQuantity);
   const capacityOverride = workshop.dailyCapacity || 100;
   const days = autoSpread
     ? distributeQuantityPreview(plannedQuantity, startDate, endDate, "EVEN", capacityOverride)
@@ -91,6 +94,7 @@ function buildDraftFromExistingPlan(plan: ProductionPlanView): PlanDraftItem {
   const actualByDate: Record<string, number> = {};
   const originalSelfByDate: Record<string, number> = {};
   for (const d of plan.days) {
+    if (d.isManualOverride) lockedDates[d.planDate] = true;
     if (d.plannedQuantity > 0) {
       days[d.planDate] = d.plannedQuantity;
       originalSelfByDate[d.planDate] = d.plannedQuantity;
@@ -209,14 +213,23 @@ export default function ProductionPlanEditorPage() {
     }
   }, [workshops, selectedWorkshopId, initialWorkshopParam]);
 
-  // Nạp dữ liệu khi ở chế độ Chỉnh sửa 1 dòng
+  // Nạp dữ liệu khi ở chế độ Chỉnh sửa 1 dòng (chỉ khởi tạo 1 lần mỗi id sau khi fetch xong để SSE không ghi đè form đang nhập)
+  const initializedEditIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (isSingleEditMode && existingPlanQuery.data) {
-      setDrafts([buildDraftFromExistingPlan(existingPlanQuery.data)]);
-      setActiveDraftIdx(0);
-      setStep(2);
+    const data = existingPlanQuery.data;
+    if (
+      !isSingleEditMode ||
+      !data ||
+      existingPlanQuery.isFetching ||
+      initializedEditIdRef.current === data.id
+    ) {
+      return;
     }
-  }, [isSingleEditMode, existingPlanQuery.data]);
+    initializedEditIdRef.current = data.id;
+    setDrafts([buildDraftFromExistingPlan(data)]);
+    setActiveDraftIdx(0);
+    setStep(2);
+  }, [isSingleEditMode, existingPlanQuery.data, existingPlanQuery.isFetching]);
 
   // Nạp toàn bộ dòng của xưởng & tháng khi ở chế độ Sửa cả tháng (Bulk Edit)
   useEffect(() => {
@@ -292,6 +305,7 @@ export default function ProductionPlanEditorPage() {
                 selectedWorkshop,
                 defaultYM.year,
                 defaultYM.month,
+                todayVN,
                 initialDateParam,
                 true,
               );
@@ -303,6 +317,7 @@ export default function ProductionPlanEditorPage() {
             selectedWorkshop,
             defaultYM.year,
             defaultYM.month,
+            todayVN,
             initialDateParam,
             autoSpread,
           );
@@ -374,6 +389,7 @@ export default function ProductionPlanEditorPage() {
   };
 
   const saveOneDraft = async (draft: PlanDraftItem) => {
+    const existingActualTotal = Object.values(draft.actualByDate).reduce((s, v) => s + v, 0);
     const months = splitCrossMonthDays({
       plannedQuantity: draft.plannedQuantity,
       startDate: draft.startDate,
@@ -387,6 +403,7 @@ export default function ProductionPlanEditorPage() {
       existingRowVersion: draft.existingRowVersion,
       existingPlanYear: draft.existingPlanYear,
       existingPlanMonth: draft.existingPlanMonth,
+      existingActualTotal,
     });
 
     // Chặn cứng tạo kế hoạch mới trong tháng/ngày quá khứ ngay tại FE
@@ -438,10 +455,11 @@ export default function ProductionPlanEditorPage() {
       return;
     }
 
+    const mergedMonths = await attachExistingTargets(months, draft.productId, draft.workshopId);
     await mutations.batchUpsertPlans.mutateAsync({
       productId: draft.productId,
       workshopId: draft.workshopId,
-      months,
+      months: mergedMonths,
     });
   };
 

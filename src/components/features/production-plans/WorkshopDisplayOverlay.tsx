@@ -13,6 +13,7 @@ import type {
   ScopedWorkshopItem,
   WorkshopDailyLoadMap,
 } from "@/types/productionPlan";
+import type { SseConnectionState } from "@/hooks/useProductionPlanEvents";
 import { PlanTimelineTable } from "./PlanTimelineTable";
 
 type WorkshopDisplayOverlayProps = {
@@ -28,7 +29,7 @@ type WorkshopDisplayOverlayProps = {
   yesterdayVN: string;
   capabilities: ProductionPlanCapabilities;
   workshopDailyLoad: WorkshopDailyLoadMap;
-  sseStatus: "connecting" | "connected" | "reconnecting";
+  sseStatus: SseConnectionState;
   onChangeWorkshop: (workshopId: string) => void;
   onSavePlannedDay: (plan: ProductionPlanView, planDate: string, value: number) => void;
   onUnlockDay: (plan: ProductionPlanView, planDate: string) => void;

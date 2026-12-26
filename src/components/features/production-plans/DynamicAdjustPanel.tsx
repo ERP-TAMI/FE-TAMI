@@ -45,7 +45,42 @@ type DynamicAdjustPanelProps = {
   onCascadeWorkshop?: (updates: WorkshopCascadePlanUpdate[]) => Promise<void>;
 };
 
-export function DynamicAdjustPanel({
+export function DynamicAdjustPanel(props: DynamicAdjustPanelProps) {
+  if (!props.plan) return null;
+  return (
+    <DynamicAdjustForm
+      key={`${props.plan.id}::${props.prefilledDailyTarget ?? ""}`}
+      {...props}
+      plan={props.plan}
+    />
+  );
+}
+
+type DynamicAdjustFormProps = Omit<DynamicAdjustPanelProps, "plan"> & {
+  plan: ProductionPlanView;
+};
+
+function computeSuggestedDailyTarget(
+  plan: ProductionPlanView,
+  prefilledDailyTarget?: number | null,
+): number {
+  const { feasibility } = plan.metrics;
+  const avg =
+    feasibility.avgDailyActual !== null && feasibility.avgDailyActual > 0
+      ? Math.round(feasibility.avgDailyActual)
+      : null;
+  const req =
+    feasibility.requiredDailyRate !== null && feasibility.requiredDailyRate > 0
+      ? feasibility.requiredDailyRate
+      : null;
+  const wsCap = plan.workshopDailyCapacity > 0 ? plan.workshopDailyCapacity : 50;
+  const suggested =
+    prefilledDailyTarget ??
+    (avg !== null && (req === null || avg >= req) ? avg : (req ?? wsCap));
+  return Math.max(1, Math.round(suggested));
+}
+
+function DynamicAdjustForm({
   plan,
   workshopPlans = [],
   todayVN = "",
@@ -57,19 +92,12 @@ export function DynamicAdjustPanel({
   onRecalculate,
   onRedistribute,
   onCascadeWorkshop,
-}: DynamicAdjustPanelProps) {
+}: DynamicAdjustFormProps) {
   void triggerContext;
   void onRecalculate;
 
-  const [dailyTarget, setDailyTarget] = useState(50);
-  const [includeSundays, setIncludeSundays] = useState(false);
-  const [cascadeSiblings, setCascadeSiblings] = useState(true);
-  const [monthlyWarning, setMonthlyWarning] = useState<string | null>(null);
-  const [livePreview, setLivePreview] = useState<ForecastScenarioResult | null>(null);
-
   // Các mã khác đang chạy nối tiếp trong cùng xưởng & cùng tháng
   const orderedWorkshopChain = useMemo(() => {
-    if (!plan) return [];
     const others = workshopPlans
       .filter(
         (p) =>
@@ -90,29 +118,22 @@ export function DynamicAdjustPanel({
   const siblingPlans = orderedWorkshopChain.slice(1);
   const hasSiblings = siblingPlans.length > 0 && Boolean(onCascadeWorkshop);
 
-  useEffect(() => {
-    if (!plan) return;
-    setMonthlyWarning(null);
-    setLivePreview(null);
-    const { feasibility } = plan.metrics;
-    const avg =
-      feasibility.avgDailyActual !== null && feasibility.avgDailyActual > 0
-        ? Math.round(feasibility.avgDailyActual)
-        : null;
-    const req =
-      feasibility.requiredDailyRate !== null && feasibility.requiredDailyRate > 0
-        ? feasibility.requiredDailyRate
-        : null;
-    const wsCap = plan.workshopDailyCapacity > 0 ? plan.workshopDailyCapacity : 50;
+  const [dailyTarget, setDailyTarget] = useState(() =>
+    computeSuggestedDailyTarget(plan, prefilledDailyTarget),
+  );
+  const [includeSundays, setIncludeSundays] = useState(false);
+  const [overrideLockedDays, setOverrideLockedDays] = useState(false);
+  const [cascadeSiblings, setCascadeSiblings] = useState(() => siblingPlans.length > 0);
+  const [monthlyWarning, setMonthlyWarning] = useState<string | null>(null);
+  const [livePreview, setLivePreview] = useState<ForecastScenarioResult | null>(null);
 
-    // Chọn mức mặc định thông minh: ưu tiên mức nhịp thực tế / công suất xưởng khi đẩy nối tiếp
-    const suggested =
-      prefilledDailyTarget ??
-      (avg !== null && (req === null || avg >= req) ? avg : (req ?? wsCap));
-    setDailyTarget(Math.max(1, Math.round(suggested)));
-    setIncludeSundays(false);
-    setCascadeSiblings(siblingPlans.length > 0);
-  }, [plan, prefilledDailyTarget, siblingPlans.length]);
+  const lockedFutureCount = useMemo(
+    () =>
+      plan.days.filter(
+        (d) => d.isManualOverride && (!todayVN || d.planDate >= todayVN),
+      ).length,
+    [plan.days, todayVN],
+  );
 
   const onRunForecastRef = useRef(onRunForecast);
   onRunForecastRef.current = onRunForecast;
@@ -239,7 +260,7 @@ export function DynamicAdjustPanel({
       dailyTarget,
       includeSundays,
       allowSpillover: true,
-      overrideLockedDays: true,
+      overrideLockedDays,
       cleanupEmptySpilloverMonths: true,
     });
     if (res.monthlyWarning) {
@@ -363,6 +384,22 @@ export function DynamicAdjustPanel({
               </button>
             )}
           </div>
+
+          {/* Tùy chọn ghi đè ngày khóa tay khi có ngày khóa */}
+          {lockedFutureCount > 0 && !(hasSiblings && cascadeSiblings) && (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+              <input
+                type="checkbox"
+                checked={overrideLockedDays}
+                onChange={(e) => setOverrideLockedDays(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-amber-300 text-brand-600"
+              />
+              <span>
+                Ghi đè cả <strong>{lockedFutureCount} ngày đã khóa tay</strong> (mặc định giữ
+                nguyên)
+              </span>
+            </label>
+          )}
 
           {/* Tùy chọn đẩy nối tiếp mã sau trong xưởng */}
           {hasSiblings && (

@@ -15,6 +15,7 @@ import {
 import { useProductionPlanEvents } from "@/hooks/useProductionPlanEvents";
 import { getApiError } from "@/lib/apiError";
 import { splitCrossMonthDays } from "@/lib/productionPlanCalc";
+import { attachExistingTargets } from "@/lib/productionPlanTargets";
 import { useProductionPlanUiStore } from "@/store/productionPlanUiStore";
 import { PlanKpiCards } from "@/components/features/production-plans/PlanKpiCards";
 import { PlanFilterBar, PlanHeaderActions } from "@/components/features/production-plans/PlanFilterBar";
@@ -190,7 +191,7 @@ export default function ProductionPlansPage() {
         id: plan.id,
         input: {
           rowVersion: plan.rowVersion,
-          updates: [{ planDate, plannedQuantity: value, isManualOverride: false }],
+          updates: [{ planDate, plannedQuantity: value, isManualOverride: true }],
         },
       });
     } catch (err) {
@@ -623,46 +624,61 @@ export default function ProductionPlansPage() {
             }
           }}
           onCascadeWorkshop={async (updates) => {
+            const savedCodes: string[] = [];
             try {
               for (const u of updates) {
+                const lockedDates = Object.fromEntries(
+                  u.plan.days.filter((d) => d.isManualOverride).map((d) => [d.planDate, true]),
+                );
                 const months = splitCrossMonthDays({
                   plannedQuantity: u.plan.plannedQuantity,
                   startDate: u.plan.startDate ?? "",
                   endDate: u.projectedFinishDate ?? u.plan.endDate ?? "",
                   note: u.plan.note ?? "",
                   days: u.allDaysByIso,
-                  lockedDates: {},
+                  lockedDates,
                   fallbackYear: u.plan.planYear,
                   fallbackMonth: u.plan.planMonth,
                   existingPlanId: u.plan.id,
                   existingRowVersion: u.plan.rowVersion,
                   existingPlanYear: u.plan.planYear,
                   existingPlanMonth: u.plan.planMonth,
+                  existingActualTotal: u.plan.totalActualQuantity,
                 });
 
-                if (months.length > 1) {
-                  await mutations.batchUpsertPlans.mutateAsync({
-                    productId: u.plan.productId,
-                    workshopId: u.plan.workshopId,
-                    months,
-                  });
-                } else {
+                const only = months.length === 1 ? months[0] : null;
+                if (only && only.planId === u.plan.id) {
                   await mutations.updatePlan.mutateAsync({
                     id: u.plan.id,
                     input: {
                       rowVersion: u.plan.rowVersion,
-                      plannedQuantity: u.plan.plannedQuantity,
-                      startDate: u.days[0]?.planDate ?? u.plan.startDate ?? null,
-                      endDate: u.days[u.days.length - 1]?.planDate ?? u.plan.endDate ?? null,
-                      note: u.plan.note ?? null,
-                      days: u.days,
+                      plannedQuantity: only.plannedQuantity,
+                      startDate: only.startDate ?? null,
+                      endDate: only.endDate ?? null,
+                      note: only.note ?? null,
+                      days: only.days,
                     },
                   });
+                } else {
+                  const mergedMonths = await attachExistingTargets(
+                    months,
+                    u.plan.productId,
+                    u.plan.workshopId,
+                  );
+                  await mutations.batchUpsertPlans.mutateAsync({
+                    productId: u.plan.productId,
+                    workshopId: u.plan.workshopId,
+                    months: mergedMonths,
+                  });
                 }
+                savedCodes.push(u.plan.productCode);
               }
               showToast(`Đã đẩy tiến độ nối tiếp cho ${updates.length} mã trong xưởng.`, "success");
             } catch (err) {
-              showToast(getApiError(err, "Không thể đẩy tiến độ nối tiếp.").message, "error");
+              const baseMsg = getApiError(err, "Không thể đẩy tiến độ nối tiếp.").message;
+              const partialNote =
+                savedCodes.length > 0 ? ` (Đã lưu được: ${savedCodes.join(", ")})` : "";
+              showToast(`${baseMsg}${partialNote}`, "error");
               mutations.invalidatePlans();
               throw err;
             }
@@ -694,7 +710,7 @@ export default function ProductionPlansPage() {
                   dailyTarget,
                   includeSundays,
                   allowSpillover: true,
-                  overrideLockedDays: true,
+                  overrideLockedDays: false,
                   cleanupEmptySpilloverMonths: true,
                 },
               });
@@ -721,10 +737,14 @@ export default function ProductionPlansPage() {
           onSubmit={async (planId, input) => {
             try {
               const res = await mutations.transferWorkshop.mutateAsync({ id: planId, input });
-              showToast(
-                `Đã chuyển ${input.transferQuantity} sp sang ${res.targetPlan.workshopName}.`,
-                "success",
-              );
+              if (res.warnings && res.warnings.length > 0) {
+                showToast(res.warnings.map((w) => w.message).join(" "), "error");
+              } else {
+                showToast(
+                  `Đã chuyển ${input.transferQuantity} sp sang ${res.targetPlan.workshopName}.`,
+                  "success",
+                );
+              }
               setTransferPlan(null);
             } catch (err) {
               showToast(getApiError(err, "Không thể chuyển xưởng.").message, "error");
@@ -784,7 +804,11 @@ export default function ProductionPlansPage() {
           onClose={() => setExportOpen(false)}
           onExport={async (format) => {
             try {
-              await mutations.exportPlans.mutateAsync({ ...listQueryParams, format });
+              await mutations.exportPlans.mutateAsync({
+                ...listQueryParams,
+                viewMode: format === "single_month" ? "1m" : listQueryParams.viewMode,
+                format,
+              });
               showToast("Đã xuất tệp Excel.", "success");
             } catch (err) {
               showToast(getApiError(err, "Không thể xuất tệp Excel.").message, "error");

@@ -164,6 +164,7 @@ export function splitCrossMonthDays(params: {
   existingRowVersion?: number;
   existingPlanYear?: number;
   existingPlanMonth?: number;
+  existingActualTotal?: number;
 }): BatchMonthPlanInput[] {
   const {
     plannedQuantity,
@@ -178,7 +179,39 @@ export function splitCrossMonthDays(params: {
     existingRowVersion,
     existingPlanYear,
     existingPlanMonth,
+    existingActualTotal = 0,
   } = params;
+
+  const safeExistingActual = Math.max(0, Math.floor(existingActualTotal));
+
+  const withOriginalMonth = (result: BatchMonthPlanInput[]): BatchMonthPlanInput[] => {
+    if (!existingPlanId || !existingPlanYear || !existingPlanMonth) return result;
+    if (result.some((m) => m.planId === existingPlanId)) return result;
+
+    // Trừ phần đã thực hiện ở tháng gốc khỏi các tháng mới để tổng plannedQuantity không đổi
+    let actualToDeduct = safeExistingActual;
+    const adjusted = result.map((m) => {
+      if (actualToDeduct <= 0) return m;
+      const take = Math.min(actualToDeduct, m.plannedQuantity);
+      actualToDeduct -= take;
+      return { ...m, plannedQuantity: Math.max(0, m.plannedQuantity - take) };
+    });
+
+    return [
+      {
+        planId: existingPlanId,
+        rowVersion: existingRowVersion,
+        planYear: existingPlanYear,
+        planMonth: existingPlanMonth,
+        plannedQuantity: safeExistingActual,
+        startDate: null,
+        endDate: null,
+        note: note.trim() || null,
+        days: [],
+      },
+      ...adjusted,
+    ];
+  };
 
   const dateKeys = new Set<string>();
   for (const [k, v] of Object.entries(days)) {
@@ -216,7 +249,7 @@ export function splitCrossMonthDays(params: {
       existingPlanYear === targetYear &&
       existingPlanMonth === targetMonth;
 
-    return [
+    return withOriginalMonth([
       {
         ...(isExisting ? { planId: existingPlanId, rowVersion: existingRowVersion } : {}),
         planYear: targetYear,
@@ -227,7 +260,7 @@ export function splitCrossMonthDays(params: {
         note: note.trim() || null,
         days: [],
       },
-    ];
+    ]);
   }
 
   const sortedBuckets = [...byMonth.values()].sort(
@@ -253,7 +286,7 @@ export function splitCrossMonthDays(params: {
     const isExisting =
       existingPlanId && existingPlanYear === b.year && existingPlanMonth === b.month;
 
-    return [
+    return withOriginalMonth([
       {
         ...(isExisting ? { planId: existingPlanId, rowVersion: existingRowVersion } : {}),
         planYear: b.year,
@@ -268,44 +301,46 @@ export function splitCrossMonthDays(params: {
           isManualOverride: Boolean(lockedDates[iso]),
         })),
       },
-    ];
+    ]);
   }
 
   // Nhiều tháng: phân bổ plannedQuantity tương ứng với tổng ngày đã rải từng tháng (đảm bảo tổng khớp)
   let remainingPlan = Math.max(0, Math.floor(plannedQuantity));
-  return sortedBuckets.map((b, idx) => {
-    const monthScheduled = b.dates.reduce(
-      (s, d) => s + Math.max(0, Math.floor(days[d] ?? 0)),
-      0,
-    );
-    let monthPlanned: number;
-    if (idx === sortedBuckets.length - 1) {
-      monthPlanned = remainingPlan;
-    } else if (totalScheduled > 0) {
-      monthPlanned = Math.min(remainingPlan, monthScheduled);
-    } else {
-      monthPlanned = Math.floor(remainingPlan / (sortedBuckets.length - idx));
-    }
-    remainingPlan = Math.max(0, remainingPlan - monthPlanned);
+  return withOriginalMonth(
+    sortedBuckets.map((b, idx) => {
+      const monthScheduled = b.dates.reduce(
+        (s, d) => s + Math.max(0, Math.floor(days[d] ?? 0)),
+        0,
+      );
+      let monthPlanned: number;
+      if (idx === sortedBuckets.length - 1) {
+        monthPlanned = remainingPlan;
+      } else if (totalScheduled > 0) {
+        monthPlanned = Math.min(remainingPlan, monthScheduled);
+      } else {
+        monthPlanned = Math.floor(remainingPlan / (sortedBuckets.length - idx));
+      }
+      remainingPlan = Math.max(0, remainingPlan - monthPlanned);
 
-    const isExisting =
-      existingPlanId && existingPlanYear === b.year && existingPlanMonth === b.month;
+      const isExisting =
+        existingPlanId && existingPlanYear === b.year && existingPlanMonth === b.month;
 
-    return {
-      ...(isExisting ? { planId: existingPlanId, rowVersion: existingRowVersion } : {}),
-      planYear: b.year,
-      planMonth: b.month,
-      plannedQuantity: monthPlanned,
-      startDate: b.dates[0],
-      endDate: b.dates[b.dates.length - 1],
-      note: note.trim() || null,
-      days: b.dates.map((iso) => ({
-        planDate: iso,
-        plannedQuantity: Math.max(0, Math.floor(days[iso] ?? 0)),
-        isManualOverride: Boolean(lockedDates[iso]),
-      })),
-    };
-  });
+      return {
+        ...(isExisting ? { planId: existingPlanId, rowVersion: existingRowVersion } : {}),
+        planYear: b.year,
+        planMonth: b.month,
+        plannedQuantity: monthPlanned,
+        startDate: b.dates[0],
+        endDate: b.dates[b.dates.length - 1],
+        note: note.trim() || null,
+        days: b.dates.map((iso) => ({
+          planDate: iso,
+          plannedQuantity: Math.max(0, Math.floor(days[iso] ?? 0)),
+          isManualOverride: Boolean(lockedDates[iso]),
+        })),
+      };
+    }),
+  );
 }
 
 export function getScheduledSummary(days: Record<string, number>): {
@@ -895,20 +930,36 @@ export function cascadeWorkshopPlansSequential(params: {
   for (const plan of plans) {
     const planYm = `${plan.planYear}-${String(plan.planMonth).padStart(2, "0")}`;
     const nextDayMap = new Map<string, number>();
+    const lockedSet = new Set<string>();
+    let lockedFutureTotal = 0;
 
     for (const d of plan.days) {
       if (d.planDate <= cutoffDate && d.plannedQuantity > 0) {
         nextDayMap.set(d.planDate, d.plannedQuantity);
+      } else if (d.planDate > cutoffDate && d.isManualOverride) {
+        lockedSet.add(d.planDate);
+        if (d.plannedQuantity > 0) {
+          nextDayMap.set(d.planDate, d.plannedQuantity);
+          usedByDate[d.planDate] = (usedByDate[d.planDate] ?? 0) + d.plannedQuantity;
+          lockedFutureTotal += d.plannedQuantity;
+        }
       }
     }
 
-    let remaining = Math.max(0, plan.plannedQuantity - plan.totalActualQuantity);
+    let remaining = Math.max(
+      0,
+      plan.plannedQuantity - plan.totalActualQuantity - lockedFutureTotal,
+    );
     let lastDate: string | null = null;
     let guard = 0;
 
     while (remaining > 0 && guard < maxDays) {
       guard += 1;
       if (!includeSundays && isSunday(cursor)) {
+        cursor = addDaysIso(cursor, 1);
+        continue;
+      }
+      if (lockedSet.has(cursor)) {
         cursor = addDaysIso(cursor, 1);
         continue;
       }
@@ -940,7 +991,7 @@ export function cascadeWorkshopPlansSequential(params: {
       .map(([planDate, plannedQuantity]) => ({
         planDate,
         plannedQuantity,
-        isManualOverride: false,
+        isManualOverride: lockedSet.has(planDate),
       }));
 
     results.push({

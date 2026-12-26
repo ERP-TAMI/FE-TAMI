@@ -91,9 +91,9 @@ export const PlanDayCell = memo(function PlanDayCell({
 
   const planned = day?.plannedQuantity ?? 0;
   const actual = day?.actualQuantity ?? 0;
+  const isLocked = Boolean(day?.isManualOverride);
   const health = day?.health ?? "neutral";
   const rate = day?.rate ?? null;
-  void onUnlockDay;
 
   const startEdit = (layer: "planned" | "actual") => {
     if (layer === "planned" && !plannedAllowedHere) return;
@@ -182,7 +182,9 @@ export const PlanDayCell = memo(function PlanDayCell({
               onClick={() => startEdit("planned")}
               title={
                 plannedAllowedHere
-                  ? `Kế hoạch ngày ${planDate}: ${planned} (bấm để sửa)`
+                  ? isLocked
+                    ? `Kế hoạch ngày ${planDate}: ${planned} (đã khóa tay · bấm để sửa)`
+                    : `Kế hoạch ngày ${planDate}: ${planned} (bấm để sửa)`
                   : planned > 0
                     ? `Kế hoạch ngày ${planDate}: ${planned}`
                     : undefined
@@ -198,6 +200,27 @@ export const PlanDayCell = memo(function PlanDayCell({
               } ${plannedAllowedHere ? "cursor-pointer hover:text-brand-600" : "cursor-default"}`}
             >
               {planned > 0 ? planned : "·"}
+            </button>
+          )}
+          {isLocked && planned > 0 && editingLayer !== "planned" && (
+            <button
+              type="button"
+              disabled={!plannedAllowedHere}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (plannedAllowedHere) onUnlockDay(planDate);
+              }}
+              title={
+                plannedAllowedHere
+                  ? "Ngày đã khóa tay (bấm để mở khóa)"
+                  : "Ngày đã khóa tay"
+              }
+              aria-label={`Mở khóa ngày ${planDate}`}
+              className={`absolute top-0 right-0 flex h-3 w-3 items-center justify-center rounded-full text-[8px] leading-none text-amber-600 dark:text-amber-400 ${
+                plannedAllowedHere ? "cursor-pointer hover:bg-amber-100 dark:hover:bg-amber-500/20" : "cursor-default"
+              }`}
+            >
+              🔒
             </button>
           )}
         </div>

@@ -427,6 +427,11 @@ export type TransferWorkshopResponse = {
   sourcePlan: ProductionPlanView;
   targetPlan: ProductionPlanView;
   targetAction: "created" | "merged";
+  warnings?: Array<{
+    code: "SOURCE_NOT_FULLY_SCHEDULED" | "TARGET_CAPACITY_EXCEEDED";
+    unallocatedQuantity: number;
+    message: string;
+  }>;
 };
 
 export type DeletePlanConflictDetails = {
@@ -465,5 +470,6 @@ export type ImportPlansResponse = {
     plannedQuantity: number;
     scheduledQuantity: number;
     action: "create" | "update";
+    skippedLockedDates?: string[];
   }>;
 };

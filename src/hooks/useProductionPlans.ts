@@ -69,6 +69,7 @@ export function useProductionPlanMutations() {
 
   const invalidatePlans = () => {
     void queryClient.invalidateQueries({ queryKey: productionPlanKeys.lists() });
+    void queryClient.invalidateQueries({ queryKey: productionPlanKeys.details() });
     void queryClient.invalidateQueries({ queryKey: [...productionPlanKeys.all, "workshops"] });
     void queryClient.invalidateQueries({ queryKey: [...productionPlanKeys.all, "po-products"] });
   };
@@ -86,7 +87,10 @@ export function useProductionPlanMutations() {
   const updatePlan = useMutation({
     mutationFn: ({ id, input }: { id: string; input: UpdateProductionPlanInput }) =>
       productionPlanApi.update(id, input),
-    onSuccess: invalidatePlans,
+    onSuccess: (updated) => {
+      queryClient.setQueryData(productionPlanKeys.detail(updated.id), updated);
+      invalidatePlans();
+    },
   });
 
   const patchPlanInListsCache = (updatedPlan: ProductionPlanView) => {

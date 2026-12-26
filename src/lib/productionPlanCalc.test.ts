@@ -185,4 +185,62 @@ describe("productionPlanCalc", () => {
     // Từ 21/12 đến 31/12 có 10 ngày làm việc (trừ CN 27/12) -> ceil(1500 / 10) = 150
     expect(cap).toBe(150);
   });
+
+  it("includes original month clearing entry when moving all days to a new month", () => {
+    // Trường hợp chưa có thực tế: T12 = 0, T01 = 200 (tổng không đổi = 200)
+    const movedNoActual = splitCrossMonthDays({
+      plannedQuantity: 200,
+      startDate: "2027-01-04",
+      endDate: "2027-01-05",
+      note: "Dời trọn sang T01",
+      days: { "2027-01-04": 100, "2027-01-05": 100 },
+      lockedDates: {},
+      fallbackYear: 2026,
+      fallbackMonth: 12,
+      existingPlanId: "plan-dec",
+      existingRowVersion: 3,
+      existingPlanYear: 2026,
+      existingPlanMonth: 12,
+      existingActualTotal: 0,
+    });
+
+    expect(movedNoActual).toHaveLength(2);
+    expect(movedNoActual[0]).toMatchObject({
+      planId: "plan-dec",
+      rowVersion: 3,
+      planYear: 2026,
+      planMonth: 12,
+      plannedQuantity: 0,
+      days: [],
+    });
+    expect(movedNoActual[1]).toMatchObject({
+      planYear: 2027,
+      planMonth: 1,
+      plannedQuantity: 200,
+    });
+
+    // Trường hợp đã sản xuất 80 sp ở T12: T12 giữ 80, T01 chỉ nhận 120 (tổng vẫn = 200)
+    const movedWithActual = splitCrossMonthDays({
+      plannedQuantity: 200,
+      startDate: "2027-01-04",
+      endDate: "2027-01-05",
+      note: "",
+      days: { "2027-01-04": 60, "2027-01-05": 60 },
+      lockedDates: {},
+      fallbackYear: 2026,
+      fallbackMonth: 12,
+      existingPlanId: "plan-dec",
+      existingRowVersion: 4,
+      existingPlanYear: 2026,
+      existingPlanMonth: 12,
+      existingActualTotal: 80,
+    });
+
+    expect(movedWithActual).toHaveLength(2);
+    expect(movedWithActual[0].plannedQuantity).toBe(80);
+    expect(movedWithActual[1].plannedQuantity).toBe(120);
+    expect(
+      movedWithActual.reduce((sum, m) => sum + m.plannedQuantity, 0),
+    ).toBe(200);
+  });
 });
