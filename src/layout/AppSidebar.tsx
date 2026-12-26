@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { BoxCubeIcon, ChevronDownIcon, GridIcon, ListIcon, PageIcon } from "@/icons";
+import { BoxCubeIcon, CalenderIcon, ChevronDownIcon, GridIcon, ListIcon, PageIcon } from "@/icons";
 import { useSidebar } from "@/context/SidebarContext";
 import { useAuthStore } from "@/store/authStore";
 import {
   canAccessBusinessDashboard,
   canAccessEditablePurchaseOrderModule,
 } from "@/lib/areaAccess";
+import { canViewProductionPlans } from "@/lib/productionPlanAccess";
 
 type NavChild = {
   name: string;
@@ -44,6 +45,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
     ],
   },
   { name: "Quản lý PO", path: "/po", icon: <ListIcon /> },
+  { name: "Kế hoạch sản xuất", path: "/plans", icon: <CalenderIcon /> },
   {
     name: "Dữ liệu chung",
     icon: <PageIcon />,
@@ -87,6 +89,7 @@ export default function AppSidebar() {
 
       if (item.path === "/dashboard" && !canAccessBusinessDashboard(user)) continue;
       if (item.path === "/po" && !canAccessEditablePurchaseOrderModule(user)) continue;
+      if (item.path === "/plans" && !canViewProductionPlans(user)) continue;
       visibleItems.push(item);
     }
     return visibleItems;

@@ -35,6 +35,16 @@ export type ManagementDashboardSummary = {
   upcomingQueue: DashboardPurchaseOrderQueueItem[];
   pendingBomQueue: DashboardBomQueueItem[];
   activeEmployees?: number;
+  productionProgress?: {
+    activePlanCount: number;
+    totalPlannedQuantity: number;
+    totalActualQuantity: number;
+    paceRateToDate: number | null;
+    paceHealth: "green" | "yellow" | "red" | "in_progress" | "neutral";
+    healthBreakdown: { green: number; yellow: number; red: number };
+    offTrackCount: number;
+    atRiskCount: number;
+  };
 };
 
 export type ManagementDashboardManagementSummary = ManagementDashboardSummary & {

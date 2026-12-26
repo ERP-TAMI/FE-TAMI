@@ -1,0 +1,33 @@
+import type { EligiblePoProductItem } from "@/types/productionPlan";
+
+export type PlanDraftItem = {
+  draftKey: string;
+  productId: string;
+  poCode: string;
+  customerName: string;
+  productCode: string;
+  productName: string;
+  orderQuantity: number;
+  unallocatedOrderQuantity: number;
+  productDeadline: string | null;
+  poDeadline: string | null;
+  colorSummary: EligiblePoProductItem["colorSummary"];
+  workshopId: string;
+  workshopCode: string;
+  workshopName: string;
+  workshopDailyCapacity: number;
+  existingPlanId?: string;
+  existingRowVersion?: number;
+  existingPlanYear?: number;
+  existingPlanMonth?: number;
+  plannedQuantity: number;
+  startDate: string;
+  endDate: string;
+  note: string;
+  includeSundays: boolean;
+  capacityOverride: number;
+  days: Record<string, number>;
+  lockedDates: Record<string, boolean>;
+  actualByDate: Record<string, number>;
+  originalSelfByDate: Record<string, number>;
+};

@@ -637,6 +637,60 @@ export function DashboardSummaryView({
             <Panel title="NPL chờ xử lý" count={data.pendingBomCount} className="xl:col-span-12">
               <BomQueue items={data.pendingBomQueue} />
             </Panel>
+
+            {data.productionProgress && (
+              <Panel
+                title="Tiến độ Kế hoạch Sản xuất trong kỳ"
+                count={data.productionProgress.activePlanCount}
+                className="xl:col-span-12"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-800/70">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">SL Kế hoạch</span>
+                      <p className="mt-1 text-lg font-bold text-gray-900 dark:text-white">
+                        {formatNumber(data.productionProgress.totalPlannedQuantity)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-800/70">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">SL Thực tế</span>
+                      <p className="mt-1 text-lg font-bold text-success-600 dark:text-success-400">
+                        {formatNumber(data.productionProgress.totalActualQuantity)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-800/70">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        Đạt / Chưa đạt
+                      </span>
+                      <p className="mt-1 text-sm font-bold text-gray-900 tabular-nums dark:text-white">
+                        <span className="text-success-600 dark:text-success-400">
+                          {data.productionProgress.healthBreakdown.green}
+                        </span>{" "}
+                        /{" "}
+                        <span className="text-error-600 dark:text-error-400">
+                          {data.productionProgress.healthBreakdown.red +
+                            data.productionProgress.healthBreakdown.yellow}
+                        </span>
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-gray-50 p-3 dark:bg-gray-800/70">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        Nguy cơ không kịp mục tiêu
+                      </span>
+                      <p className="mt-1 text-lg font-bold text-error-600 dark:text-error-400">
+                        {data.productionProgress.offTrackCount} dòng
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    to={managementView ? "/management/plans" : "/plans"}
+                    className="rounded-lg border border-brand-200 bg-brand-50 px-3.5 py-2 text-xs font-semibold text-brand-700 hover:bg-brand-100 dark:border-brand-500/30 dark:bg-brand-500/15 dark:text-brand-300"
+                  >
+                    Mở bảng Kế hoạch SX →
+                  </Link>
+                </div>
+              </Panel>
+            )}
           </div>
         </>
       )}
